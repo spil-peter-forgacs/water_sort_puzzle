@@ -1,0 +1,15 @@
+{
+  "name": "Water Sort Puzzle",
+  "short_name": "Water Sort",
+  "description": "Pour coloured water between tubes until every tube holds a single colour.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e4edeb",
+  "theme_color": "#12323b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

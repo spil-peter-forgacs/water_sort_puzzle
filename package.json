@@ -1,0 +1,10 @@
+{
+  "name": "water-sort-puzzle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Water Sort Puzzle for phones and desktop browsers",
+  "scripts": {
+    "start": "npx --yes http-server . -c-1",
+    "test": "node --test tests/logic.test.js"
+  }
+}
