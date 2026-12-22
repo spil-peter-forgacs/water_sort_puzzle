@@ -1,0 +1,55 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['index.html', 'css/**', 'js/**', 'fonts/**', 'android/**', '.github/workflows/android.yml']
+
+permissions:
+  contents: write
+
+concurrency: android-apk
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: '8.13' }
+
+      - name: Test the game rules
+        run: npm test
+
+      - name: Build
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then
+            export SIGNING_KEYSTORE="$RUNNER_TEMP/key.p12"
+            echo "$SIGNING_KEY" | base64 -d > "$SIGNING_KEYSTORE"
+          fi
+          gradle -p android assembleRelease
+          cp android/build/outputs/apk/release/*-release.apk water-sort-puzzle.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs water-sort-puzzle.apk
+
+      - uses: actions/upload-artifact@v7
+        with: { name: water-sort-puzzle-apk, path: water-sort-puzzle.apk }
+
+      # Only properly signed builds are released, so every release can update the one before.
+      - name: Release
+        env:
+          SIGNED: ${{ secrets.SIGNING_KEY != '' }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: v1.0.${{ github.run_number }}
+        run: |
+          if [ "$SIGNED" = true ]; then
+            gh release create "$TAG" water-sort-puzzle.apk --target "$GITHUB_SHA" --title "Water Sort Puzzle $TAG" --generate-notes
+          else
+            echo "::warning::No SIGNING_KEY secret, so no release was published. See README."
+          fi
