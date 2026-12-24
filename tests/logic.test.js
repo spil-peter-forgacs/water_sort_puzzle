@@ -49,3 +49,30 @@ test('levels 1-300 are well formed and the solver route really solves them', () 
     assert.ok(L.isSolved(board), `level ${level}`);
   }
 });
+
+test('fewestMoves matches a brute-force search on small levels', () => {
+  for (let level = 1; level <= 6; level++) {
+    const start = L.createLevel(level);
+    const key = (b) => b.map((t) => t.join()).sort().join('|');
+    let layer = [start];
+    const seen = new Set([key(start)]);
+    let depth = 0;
+    while (!layer.some(L.isSolved)) {
+      const next = [];
+      for (const board of layer) {
+        for (let a = 0; a < board.length; a++) {
+          for (let b = 0; b < board.length; b++) {
+            if (!L.pourAmount(board, a, b)) continue;
+            const after = L.pour(board, a, b);
+            if (!seen.has(key(after))) { seen.add(key(after)); next.push(after); }
+          }
+        }
+      }
+      layer = next;
+      depth++;
+    }
+    const search = L.fewestMoves(start);
+    while (!search.run(1));
+    assert.equal(search.moves, depth, `level ${level}`);
+  }
+});

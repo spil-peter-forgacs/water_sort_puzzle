@@ -36,15 +36,22 @@
         <button type="button" id="extra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v13a3 3 0 0 0 6 0V4M3.5 4h9M18 9v7M14.5 12.5h7"/></svg>Add tube</button>
         <button type="button" id="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5a6.5 6.5 0 1 1 6 0V19H9zM10 21.5h4"/></svg>Hint</button>
       </div>
-      <div id="done" hidden>
-        <button type="button" id="again">Replay</button>
-        <button type="button" id="next">Next level</button>
-      </div>
     </footer>
   </main>
 
   <div id="tubes" role="group" aria-label="Tubes"></div>
   <div id="live" aria-live="polite"></div>
+
+  <section id="done" aria-labelledby="result" hidden>
+    <h2 id="result"></h2>
+    <p id="target"></p>
+    <h3>Your top scores</h3>
+    <ol id="scores"></ol>
+    <div class="done-buttons">
+      <button type="button" id="again">Play again</button>
+      <button type="button" id="next">Next level</button>
+    </div>
+  </section>
 
   <dialog id="levels" aria-labelledby="levels-title">
     <div class="sheet">

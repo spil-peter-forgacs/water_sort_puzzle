@@ -146,6 +146,53 @@
     return { status: 'unsolvable', moves: [] };
   }
 
+  /**
+   * Finds the fewest pours that solve a board (plain A*, so the answer is exact).
+   * Call run(ms) until it returns true; the work is sliced so the game stays smooth.
+   * `moves` is then the minimum, or null if the node limit was hit first.
+   */
+  function fewestMoves(start, maxNodes = 60000) {
+    const cost = new Map([[keyOf(start), 0]]);
+    // Buckets instead of a heap: every estimate is a small whole number.
+    const buckets = [];
+    const add = (board, g, key) => {
+      // One pour merges at most two blocks. On top of that, every colour that is not at
+      // the bottom of a tube yet needs a pour into an empty one, which merges nothing.
+      const bases = new Set();
+      for (const tube of board) if (tube.length) bases.add(tube[0]);
+      const f = g + blockCount(board) - bases.size;
+      (buckets[f] = buckets[f] || []).push({ board, g, key });
+    };
+    add(start, 0, keyOf(start));
+    let f = 0;
+    let nodes = 0;
+    const search = { done: false, moves: null, run };
+
+    function run(ms = Infinity) {
+      const end = Date.now() + ms;
+      while (!search.done) {
+        while (f < buckets.length && !(buckets[f] && buckets[f].length)) f++;
+        if (f >= buckets.length || nodes >= maxNodes) { search.done = true; break; }
+        const { board, g, key } = buckets[f].pop();
+        if (g > cost.get(key)) continue; // reached more cheaply since
+        if (isSolved(board)) { search.moves = g; search.done = true; break; }
+        for (const [from, to] of usefulMoves(board)) {
+          const next = pour(board, from, to);
+          const nextKey = keyOf(next);
+          const known = cost.get(nextKey);
+          if (known !== undefined && known <= g + 1) continue;
+          cost.set(nextKey, g + 1);
+          add(next, g + 1, nextKey);
+        }
+        if ((++nodes & 63) === 0 && Date.now() >= end) break;
+      }
+      if (search.done) { buckets.length = 0; cost.clear(); }
+      search.nodes = nodes;
+      return search.done;
+    }
+    return search;
+  }
+
   /* ---------- Levels ---------- */
 
   function rng(seed) {
@@ -194,6 +241,6 @@
 
   return {
     CAPACITY, MAX_COLORS, clone, top, topRun, isComplete, isSolved, pourAmount, pour,
-    usefulMoves, solve, createLevel, colorsForLevel,
+    usefulMoves, solve, fewestMoves, createLevel, colorsForLevel,
   };
 });

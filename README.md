@@ -19,7 +19,8 @@ an empty tube, and only as much as fits.
 - Undo is unlimited, and also undoes a restart.
 - One extra tube can be added per level.
 - Hint shows the next move of a working solution, or says when there is none left.
-- Progress is saved in the browser.
+- The result screen shows the fewest moves possible and your five best scores for that level.
+- Progress and scores are saved on the device.
 - Keyboard: arrow keys and Enter to pour, `U` undo, `H` hint, `Esc` put down.
 
 ## Code

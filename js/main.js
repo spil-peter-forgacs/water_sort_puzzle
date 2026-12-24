@@ -6,6 +6,7 @@
   const { createRenderer, PALETTE } = window.Render;
   const $ = (id) => document.getElementById(id);
   const STORE = 'water-sort-v1';
+  const TOP = 5; // scores kept per level
 
   /* ---------- Saved progress ---------- */
 
@@ -16,9 +17,17 @@
   const saved = load();
   const progress = {
     unlocked: saved.unlocked || 1,
-    best: saved.best || {},
+    scores: saved.scores || {}, // level -> [{ moves, at, extra }], best first
+    fewest: saved.fewest || {}, // level -> minimum, stored once the level is solved
     settings: Object.assign({ sound: true, vibration: true, symbols: false }, saved.settings),
   };
+
+  // Earlier versions kept only one best result per level.
+  if (!saved.scores) {
+    for (const [level, moves] of Object.entries(saved.best || {})) progress.scores[level] = [{ moves }];
+  }
+
+  const bestOf = (level) => (progress.scores[level] ? progress.scores[level][0].moves : 0);
 
   function save() {
     const current = { level: game.level, board: game.board, history: game.history, moves: game.moves, extra: game.extra };
@@ -32,6 +41,7 @@
   let route = []; // remaining moves of the last solver run
   let message = '';
   let messageTimer = 0;
+  let search = null; // works out the fewest moves for this level while you play
 
   const view = createRenderer($('canvas'));
 
@@ -56,9 +66,18 @@
     view.setBoard(game.board, { intro });
     buildTubes();
     relayout();
+    findFewest();
     if (game.level === 1) tutorial();
     refresh();
     save();
+  }
+
+  /** Searches in short slices so animations stay smooth. The extra tube is not counted. */
+  function findFewest() {
+    const mine = L.fewestMoves(L.createLevel(game.level));
+    search = mine;
+    const slice = () => { if (search === mine && !mine.run(5)) setTimeout(slice, 30); };
+    setTimeout(slice, 900);
   }
 
   /* ---------- Playing ---------- */
@@ -138,18 +157,53 @@
   function win() {
     if (game.won) return;
     game.won = true;
-    const old = progress.best[game.level];
-    const record = !old || game.moves < old;
-    if (record) progress.best[game.level] = game.moves;
+    showResult();
     progress.unlocked = Math.max(progress.unlocked, game.level + 1);
     clearHint();
-    say(`Solved in ${count(game.moves)}${old && record ? ', a new best' : ''}`, true);
+    say('');
     view.celebrate();
     window.Sound.win();
     buzz([20, 40, 60]);
     refresh();
     save();
     $('next').focus({ preventScroll: true });
+  }
+
+  function showResult() {
+    const { level, moves, extra } = game;
+    const old = bestOf(level);
+    const score = { moves, at: Date.now() };
+    if (extra) score.extra = true;
+    const list = (progress.scores[level] || []).concat(score).sort((a, b) => a.moves - b.moves).slice(0, TOP);
+    progress.scores[level] = list;
+    search.run();
+    if (search.moves) progress.fewest[level] = search.moves;
+    const fewest = progress.fewest[level];
+
+    $('result').textContent = `Solved in ${count(moves)}`;
+    const parts = [];
+    if (old && moves < old) parts.push(`New best! You beat your ${old}.`);
+    else if (old && moves === old) parts.push('Same as your best.');
+    else if (old) parts.push(`Your best is ${old}.`);
+    if (fewest) {
+      if (extra) parts.push(`You used the extra tube. It can be done in ${fewest} without it.`);
+      else if (moves > fewest) parts.push(`It can be done in ${fewest}.`);
+      else parts.push('Perfect: it can’t be done in fewer.');
+    }
+    $('target').textContent = parts.join(' ');
+    $('scores').replaceChildren(...list.map((s) => {
+      const row = document.createElement('li');
+      const cells = [count(s.moves), s.extra ? 'extra tube' : s.moves === fewest ? 'perfect' : '',
+        s === score ? 'now' : s.at ? new Date(s.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''];
+      row.append(...cells.map((text) => {
+        const span = document.createElement('span');
+        span.textContent = text;
+        return span;
+      }));
+      row.classList.toggle('now', s === score);
+      return row;
+    }));
+    announce(`Solved in ${count(moves)}. ${parts.join(' ')}`);
   }
 
   function undo() {
@@ -260,8 +314,9 @@
   }
 
   function renderStatus() {
-    const best = progress.best[game.level];
-    $('status').textContent = message || count(game.moves) + (best ? `, best ${best}` : '');
+    const best = bestOf(game.level);
+    const goal = best && best === progress.fewest[game.level] ? `${best} is perfect` : `${best} to beat`;
+    $('status').textContent = message || count(game.moves) + (best ? `, ${goal}` : '');
     $('status').classList.toggle('strong', !!message);
   }
 
@@ -282,7 +337,7 @@
     $('undo').disabled = !game.history.length;
     $('restart').disabled = !game.moves;
     $('extra').disabled = game.extra;
-    $('tools').hidden = game.won;
+    $('tools').style.visibility = game.won ? 'hidden' : '';
     $('done').hidden = !game.won;
     $('next').textContent = `Play level ${game.level + 1}`;
     [...$('tubes').children].forEach((button, i) => {
@@ -314,13 +369,19 @@
     $('level-grid').replaceChildren(...Array.from({ length: shown }, (_, k) => {
       const level = k + 1;
       const button = document.createElement('button');
-      const best = progress.best[level];
+      const best = bestOf(level);
+      const perfect = best && best === progress.fewest[level];
       button.type = 'button';
       button.textContent = level;
+      if (best) {
+        const small = document.createElement('small');
+        small.textContent = perfect ? `★ ${best}` : best;
+        button.append(small);
+      }
       button.disabled = level > progress.unlocked;
       button.classList.toggle('solved', !!best);
       if (level === game.level) button.setAttribute('aria-current', 'true');
-      button.setAttribute('aria-label', `Level ${level}${best ? `, solved in ${count(best)}` : button.disabled ? ', locked' : ''}`);
+      button.setAttribute('aria-label', `Level ${level}${best ? `, best ${count(best)}${perfect ? ', perfect' : ''}` : button.disabled ? ', locked' : ''}`);
       button.addEventListener('click', () => {
         $('levels').close();
         if (level !== game.level || game.won) startLevel(level);
