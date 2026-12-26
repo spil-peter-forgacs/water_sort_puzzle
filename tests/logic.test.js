@@ -76,3 +76,17 @@ test('fewestMoves matches a brute-force search on small levels', () => {
     assert.equal(search.moves, depth, `level ${level}`);
   }
 });
+
+test('the fewestMoves route solves the level in exactly that many pours', () => {
+  for (let level = 1; level <= 60; level++) {
+    let board = L.createLevel(level);
+    const search = L.fewestMoves(board);
+    search.run();
+    assert.equal(search.route.length, search.moves);
+    for (const [from, to] of search.route) {
+      assert.ok(L.pourAmount(board, from, to) > 0);
+      board = L.pour(board, from, to);
+    }
+    assert.ok(L.isSolved(board), `level ${level}`);
+  }
+});

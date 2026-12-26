@@ -259,10 +259,17 @@
 
   function findHint() {
     if (!route.length) {
-      const found = L.solve(game.board);
-      if (found.status === 'unsolvable') return null;
-      // If the search was cut short, any useful move is still better than nothing.
-      route = found.status === 'solved' ? found.moves : L.usefulMoves(game.board).slice(0, 1);
+      // The shortest way from here, so hints agree with the "can be done in" number.
+      const shortest = L.fewestMoves(game.board, 20000);
+      shortest.run();
+      if (shortest.route) {
+        route = shortest.route;
+      } else {
+        const found = L.solve(game.board);
+        if (found.status === 'unsolvable') return null;
+        // If the search was cut short, any useful move is still better than nothing.
+        route = found.status === 'solved' ? found.moves : L.usefulMoves(game.board).slice(0, 1);
+      }
     }
     return route[0] ? { from: route[0][0], to: route[0][1] } : null;
   }

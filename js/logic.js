@@ -149,40 +149,48 @@
   /**
    * Finds the fewest pours that solve a board (plain A*, so the answer is exact).
    * Call run(ms) until it returns true; the work is sliced so the game stays smooth.
-   * `moves` is then the minimum, or null if the node limit was hit first.
+   * `moves` is then the minimum and `route` the pours that reach it, or both are
+   * null if there is no solution or the node limit was hit first.
    */
   function fewestMoves(start, maxNodes = 60000) {
     const cost = new Map([[keyOf(start), 0]]);
     // Buckets instead of a heap: every estimate is a small whole number.
     const buckets = [];
-    const add = (board, g, key) => {
+    const add = (board, g, key, parent, move) => {
       // One pour merges at most two blocks. On top of that, every colour that is not at
       // the bottom of a tube yet needs a pour into an empty one, which merges nothing.
       const bases = new Set();
       for (const tube of board) if (tube.length) bases.add(tube[0]);
       const f = g + blockCount(board) - bases.size;
-      (buckets[f] = buckets[f] || []).push({ board, g, key });
+      (buckets[f] = buckets[f] || []).push({ board, g, key, parent, move });
     };
-    add(start, 0, keyOf(start));
+    add(start, 0, keyOf(start), null, null);
     let f = 0;
     let nodes = 0;
-    const search = { done: false, moves: null, run };
+    const search = { done: false, moves: null, route: null, run };
 
     function run(ms = Infinity) {
       const end = Date.now() + ms;
       while (!search.done) {
         while (f < buckets.length && !(buckets[f] && buckets[f].length)) f++;
         if (f >= buckets.length || nodes >= maxNodes) { search.done = true; break; }
-        const { board, g, key } = buckets[f].pop();
+        const node = buckets[f].pop();
+        const { board, g, key } = node;
         if (g > cost.get(key)) continue; // reached more cheaply since
-        if (isSolved(board)) { search.moves = g; search.done = true; break; }
+        if (isSolved(board)) {
+          search.moves = g;
+          search.route = [];
+          for (let n = node; n.move; n = n.parent) search.route.unshift(n.move);
+          search.done = true;
+          break;
+        }
         for (const [from, to] of usefulMoves(board)) {
           const next = pour(board, from, to);
           const nextKey = keyOf(next);
           const known = cost.get(nextKey);
           if (known !== undefined && known <= g + 1) continue;
           cost.set(nextKey, g + 1);
-          add(next, g + 1, nextKey);
+          add(next, g + 1, nextKey, node, [from, to]);
         }
         if ((++nodes & 63) === 0 && Date.now() >= end) break;
       }
